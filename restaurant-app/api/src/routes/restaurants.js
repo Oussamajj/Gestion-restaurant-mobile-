@@ -1,6 +1,7 @@
 const express = require('express');
 const { PrismaClient } = require('@prisma/client');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
+const upload = require('../middleware/upload');
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -87,17 +88,18 @@ router.get('/:id', async (req, res) => {
 });
 
 // Admin routes
-router.post('/', authenticateToken, requireAdmin, async (req, res) => {
+router.post('/', authenticateToken, requireAdmin, upload.single('image'), async (req, res) => {
   try {
-    const { name, description, image, deliveryFee, eta, latitude, longitude } = req.body;
+        const { name, description, deliveryFee, eta, latitude, longitude } = req.body;
+    const image = req.file ? `/images/${req.file.filename}` : req.body.image;
     
     const restaurant = await prisma.restaurant.create({
       data: {
-        name,
+         name,
         description,
         image,
-        deliveryFee,
-        eta,
+        deliveryFee: parseFloat(deliveryFee) || 0,
+        eta: parseInt(eta) || 0, // Convertit en nombre, avec 0 par défaut
         latitude,
         longitude
       }
@@ -110,22 +112,23 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   }
 });
 
-router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
+router.put('/:id', authenticateToken, requireAdmin, upload.single('image'), async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, description, image, deliveryFee, eta, latitude, longitude, isActive } = req.body;
+        const { name, description, deliveryFee, eta, latitude, longitude, isActive } = req.body;
+    const image = req.file ? `/images/${req.file.filename}` : req.body.image;
     
     const restaurant = await prisma.restaurant.update({
       where: { id },
       data: {
-        name,
+         name,
         description,
         image,
-        deliveryFee,
-        eta,
+        deliveryFee: parseFloat(deliveryFee),
+        eta: parseInt(eta) || undefined, // Convertit en nombre, ou ignore si non fourni
         latitude,
         longitude,
-        isActive
+        isActive: isActive === 'true'
       }
     });
 

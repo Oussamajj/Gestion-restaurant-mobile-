@@ -96,6 +96,60 @@ export const logoutUser = createAsyncThunk(
   }
 );
 
+export const updateUserProfile = createAsyncThunk(
+  'auth/updateUserProfile',
+  async (userData, { rejectWithValue }) => {
+    try {
+      const response = await api.put('/users/me', userData);
+      return response.data;
+    } catch (error) {
+      let errorMessage = 'Erreur de mise à jour';
+      if (error.response?.data?.message) {
+        errorMessage = error.response.data.message;
+      } else if (!error.response) {
+        errorMessage = 'Impossible de se connecter au serveur.';
+      }
+      return rejectWithValue(errorMessage);
+    }
+  }
+);
+
+export const fetchAllUsers = createAsyncThunk(
+  'auth/fetchAllUsers',
+  async (_, { rejectWithValue }) => {
+    try {
+      const response = await api.get('/users');
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to fetch users');
+    }
+  }
+);
+
+export const updateUserRole = createAsyncThunk(
+  'auth/updateUserRole',
+  async ({ userId, role }, { rejectWithValue }) => {
+    try {
+      const response = await api.patch(`/users/${userId}`, { role });
+      return response.data;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to update user role');
+    }
+  }
+);
+
+export const deleteUser = createAsyncThunk(
+  'auth/deleteUser',
+  async (userId, { rejectWithValue }) => {
+    try {
+      await api.delete(`/users/${userId}`);
+      return userId;
+    } catch (error) {
+      return rejectWithValue(error.response?.data?.message || 'Failed to delete user');
+    }
+  }
+);
+
 const authSlice = createSlice({
   name: 'auth',
   initialState: {
@@ -104,6 +158,7 @@ const authSlice = createSlice({
     isAuthenticated: false,
     isLoading: false,
     error: null,
+    allUsers: [],
   },
   reducers: {
     clearError: (state) => {
@@ -172,6 +227,39 @@ const authSlice = createSlice({
         state.token = null;
         state.isAuthenticated = false;
         state.error = null;
+      })
+      
+      // Update user profile
+      .addCase(updateUserProfile.pending, (state) => {
+        state.isLoading = true;
+        state.error = null;
+      })
+      .addCase(updateUserProfile.fulfilled, (state, action) => {
+        state.isLoading = false;
+        state.user = action.payload;
+        state.error = null;
+      })
+      .addCase(updateUserProfile.rejected, (state, action) => {
+        state.isLoading = false;
+        state.error = action.payload;
+      })
+
+      // Fetch all users
+      .addCase(fetchAllUsers.fulfilled, (state, action) => {
+        state.allUsers = action.payload;
+      })
+
+      // Update user role
+      .addCase(updateUserRole.fulfilled, (state, action) => {
+        const index = state.allUsers.findIndex(u => u.id === action.payload.id);
+        if (index !== -1) {
+          state.allUsers[index] = action.payload;
+        }
+      })
+
+      // Delete user
+      .addCase(deleteUser.fulfilled, (state, action) => {
+        state.allUsers = state.allUsers.filter(u => u.id !== action.payload);
       });
   },
 });

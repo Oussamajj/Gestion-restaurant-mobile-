@@ -40,7 +40,7 @@ const ProfileScreen = ({ navigation }) => {
       id: 'personal-info',
       title: 'Informations personnelles',
       icon: 'person-outline',
-      onPress: () => Alert.alert('Fonctionnalité', 'Modification du profil à implémenter'),
+      onPress: () => navigation.navigate('EditProfile'),
     },
     {
       id: 'addresses',
@@ -175,7 +175,7 @@ const ProfileScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* En-tête du profil */}
         <View style={styles.profileHeader}>
           <View style={styles.avatar}>

@@ -5,6 +5,8 @@ const rateLimit = require('express-rate-limit');
 const dotenv = require('dotenv');
 const swaggerJsdoc = require('swagger-jsdoc');
 const swaggerUi = require('swagger-ui-express');
+const fs = require('fs');
+const path = require('path');
 
 const { authRoutes } = require('./routes/auth');
 const { restaurantRoutes } = require('./routes/restaurants');
@@ -48,6 +50,9 @@ app.use(limiter);
 // Body parsing middleware
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
+
+// Servir les fichiers statiques
+app.use(express.static(path.join(__dirname, '..', 'public')));
 
 // Swagger configuration
 const swaggerOptions = {
@@ -98,6 +103,12 @@ app.use(notFound);
 app.use(errorHandler);
 
 // Écouter sur toutes les interfaces pour permettre l'accès depuis le téléphone
+// Créer le dossier de téléversement s'il n'existe pas
+const uploadDir = path.join(__dirname, '..', 'public', 'images');
+if (!fs.existsSync(uploadDir)) {
+  fs.mkdirSync(uploadDir, { recursive: true });
+}
+
 const HOST = process.env.HOST || '0.0.0.0';
 app.listen(PORT, HOST, () => {
   console.log(`🚀 Server running on http://${HOST}:${PORT}`);

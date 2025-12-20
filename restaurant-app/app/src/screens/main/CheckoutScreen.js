@@ -180,7 +180,7 @@ const CheckoutScreen = ({ navigation }) => {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* Adresse de livraison */}
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>Adresse de livraison</Text>

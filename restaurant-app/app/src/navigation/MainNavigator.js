@@ -15,6 +15,7 @@ import CheckoutScreen from '../screens/main/CheckoutScreen';
 import OrderTrackingScreen from '../screens/main/OrderTrackingScreen';
 import OrderHistoryScreen from '../screens/main/OrderHistoryScreen';
 import ProfileScreen from '../screens/main/ProfileScreen';
+import EditProfileScreen from '../screens/main/EditProfileScreen';
 
 // Admin screens
 import AdminDashboardScreen from '../screens/admin/AdminDashboardScreen';
@@ -22,6 +23,8 @@ import ManageRestaurantsScreen from '../screens/admin/ManageRestaurantsScreen';
 import ManageMenuScreen from '../screens/admin/ManageMenuScreen';
 import OrdersBoardScreen from '../screens/admin/OrdersBoardScreen';
 import ManageUsersScreen from '../screens/admin/ManageUsersScreen';
+import EditRestaurantScreen from '../screens/admin/EditRestaurantScreen';
+import EditMenuScreen from '../screens/admin/EditMenuScreen';
 
 const Tab = createBottomTabNavigator();
 const Stack = createStackNavigator();
@@ -89,6 +92,11 @@ const ProfileStack = () => {
         component={ProfileScreen}
         options={{ title: 'Profil' }}
       />
+      <Stack.Screen 
+        name="EditProfile" 
+        component={EditProfileScreen}
+        options={{ title: 'Modifier le profil' }}
+      />
     </Stack.Navigator>
   );
 };
@@ -120,6 +128,14 @@ const AdminStack = () => {
         name="ManageUsers" 
         component={ManageUsersScreen}
         options={{ title: 'Gestion Utilisateurs' }}
+      />
+      <Stack.Screen 
+        name="EditRestaurant" 
+        component={EditRestaurantScreen}
+      />
+      <Stack.Screen 
+        name="EditMenu" 
+        component={EditMenuScreen}
       />
     </Stack.Navigator>
   );

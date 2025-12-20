@@ -1,6 +1,7 @@
 const express = require('express');
 const { PrismaClient } = require('@prisma/client');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
+const upload = require('../middleware/upload');
 
 const router = express.Router();
 const prisma = new PrismaClient();
@@ -59,16 +60,17 @@ router.get('/:restaurantId', async (req, res) => {
 });
 
 // Admin routes
-router.post('/', authenticateToken, requireAdmin, async (req, res) => {
+router.post('/', authenticateToken, requireAdmin, upload.single('image'), async (req, res) => {
   try {
-    const { restaurantId, name, description, price, image, category } = req.body;
+        const { restaurantId, name, description, price, category } = req.body;
+    const image = req.file ? `/images/${req.file.filename}` : req.body.image;
     
     const menuItem = await prisma.menuItem.create({
       data: {
         restaurantId,
         name,
         description,
-        price,
+        price: parseFloat(price),
         image,
         category
       }
@@ -81,20 +83,21 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
   }
 });
 
-router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
+router.put('/:id', authenticateToken, requireAdmin, upload.single('image'), async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, description, price, image, category, isAvailable } = req.body;
+        const { name, description, price, category, isAvailable } = req.body;
+    const image = req.file ? `/images/${req.file.filename}` : req.body.image;
     
     const menuItem = await prisma.menuItem.update({
       where: { id },
       data: {
         name,
         description,
-        price,
+                price: parseFloat(price),
         image,
         category,
-        isAvailable
+        isAvailable: isAvailable === 'true'
       }
     });
 

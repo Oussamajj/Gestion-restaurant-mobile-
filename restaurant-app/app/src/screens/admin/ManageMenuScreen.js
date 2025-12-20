@@ -13,11 +13,11 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useTheme } from '../../contexts/ThemeContext';
-import { fetchRestaurants, fetchMenuByRestaurant } from '../../store/slices/restaurantSlice';
+import { fetchRestaurants, fetchMenuByRestaurant, deleteMenuItem } from '../../store/slices/restaurantSlice';
 import Card from '../../components/UI/Card';
 import Button from '../../components/UI/Button';
 
-const ManageMenuScreen = () => {
+const ManageMenuScreen = ({ navigation }) => {
   const theme = useTheme();
   const dispatch = useDispatch();
   const { restaurants, currentMenu, isLoading } = useSelector((state) => state.restaurants);
@@ -54,15 +54,30 @@ const ManageMenuScreen = () => {
   };
 
   const handleAddMenuItem = () => {
-    if (!selectedRestaurant || !selectedCategory) {
-      Alert.alert('Erreur', 'Veuillez sélectionner un restaurant et une catégorie');
+    if (!selectedRestaurant) {
+      Alert.alert('Erreur', 'Veuillez sélectionner un restaurant.');
       return;
     }
-    Alert.alert('Fonctionnalité', `Ajout d'un article dans ${selectedCategory} à implémenter`);
+    navigation.navigate('EditMenu', { restaurantId: selectedRestaurant.id });
   };
 
   const handleEditMenuItem = (item) => {
-    Alert.alert('Fonctionnalité', `Modification de ${item.name} à implémenter`);
+    navigation.navigate('EditMenu', { restaurantId: selectedRestaurant.id, menuItemToEdit: item });
+  };
+
+  const handleDeleteMenuItem = (item) => {
+    Alert.alert(
+      'Supprimer l\'article',
+      `Êtes-vous sûr de vouloir supprimer ${item.name} ?`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: () => dispatch(deleteMenuItem(item.id)),
+        },
+      ]
+    );
   };
 
   const handleToggleAvailability = (item) => {
@@ -188,10 +203,10 @@ const ManageMenuScreen = () => {
         />
         
         <Button
-          title={item.isAvailable ? 'Désactiver' : 'Activer'}
+          title="Supprimer"
           size="small"
-          variant={item.isAvailable ? 'outline' : 'primary'}
-          onPress={() => handleToggleAvailability(item)}
+          variant="danger"
+          onPress={() => handleDeleteMenuItem(item)}
           style={{ marginLeft: theme.spacing.sm }}
         />
       </View>

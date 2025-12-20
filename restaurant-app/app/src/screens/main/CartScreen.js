@@ -280,6 +280,7 @@ const CartScreen = ({ navigation }) => {
         renderItem={renderCartItem}
         keyExtractor={(item) => item.menuItem.id}
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         ListHeaderComponent={() => (
           <View style={styles.restaurantInfo}>
             <Text style={styles.restaurantName}>{restaurant?.name}</Text>

@@ -6,38 +6,67 @@ import {
   FlatList,
   RefreshControl,
   TouchableOpacity,
+  Alert,
 } from 'react-native';
-import { useDispatch } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useTheme } from '../../contexts/ThemeContext';
 import Card from '../../components/UI/Card';
-import api from '../../services/api';
+import { fetchAllUsers, updateUserRole, deleteUser } from '../../store/slices/authSlice';
+import Button from '../../components/UI/Button';
 
 const ManageUsersScreen = () => {
   const theme = useTheme();
-  const [users, setUsers] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
+  const dispatch = useDispatch();
+  const { allUsers: users, isLoading, user: currentUser } = useSelector((state) => state.auth);
   const [selectedFilter, setSelectedFilter] = useState('ALL');
 
   useEffect(() => {
-    loadUsers();
-  }, []);
-
-  const loadUsers = async () => {
-    setIsLoading(true);
-    try {
-      const response = await api.get('/users');
-      setUsers(response.data);
-    } catch (error) {
-      console.error('Error loading users:', error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    dispatch(fetchAllUsers());
+  }, [dispatch]);
 
   const onRefresh = () => {
-    loadUsers();
+    dispatch(fetchAllUsers());
+  };
+
+  const handleUpdateRole = (user, newRole) => {
+    if (user.id === currentUser.id) {
+      Alert.alert('Action non autorisée', 'Vous не pouvez pas modifier votre propre rôle.');
+      return;
+    }
+
+    Alert.alert(
+      'Confirmer le changement de rôle',
+      `Voulez-vous vraiment changer le rôle de ${user.name} en ${newRole} ?`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Confirmer',
+          onPress: () => dispatch(updateUserRole({ userId: user.id, role: newRole })),
+        },
+      ]
+    );
+  };
+
+  const handleDeleteUser = (user) => {
+    if (user.id === currentUser.id) {
+      Alert.alert('Action non autorisée', 'Vous ne pouvez pas supprimer votre propre compte.');
+      return;
+    }
+
+    Alert.alert(
+      'Supprimer l\'utilisateur',
+      `Êtes-vous sûr de vouloir supprimer ${user.name} ? Cette action est irréversible.`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: () => dispatch(deleteUser(user.id)),
+        },
+      ]
+    );
   };
 
   const filterOptions = [
@@ -60,6 +89,7 @@ const ManageUsersScreen = () => {
   };
 
   const getInitials = (name) => {
+    if (!name) return '';
     return name
       .split(' ')
       .map(word => word.charAt(0))
@@ -106,13 +136,20 @@ const ManageUsersScreen = () => {
           
           <Text style={styles.userEmail}>{user.email}</Text>
           
-          <View style={styles.userMeta}>
-            <Text style={styles.joinDate}>
-              Inscrit le {formatDate(user.createdAt)}
-            </Text>
-            <Text style={styles.orderCount}>
-              {user._count?.orders || 0} commande{(user._count?.orders || 0) > 1 ? 's' : ''}
-            </Text>
+          <View style={styles.userActions}>
+            <Button
+              title={user.role === 'ADMIN' ? 'Rétrograder' : 'Promouvoir Admin'}
+              size="small"
+              variant="outline"
+              onPress={() => handleUpdateRole(user, user.role === 'ADMIN' ? 'CUSTOMER' : 'ADMIN')}
+            />
+            <Button
+              title="Supprimer"
+              size="small"
+              variant="danger"
+              onPress={() => handleDeleteUser(user)}
+              style={{ marginLeft: theme.spacing.sm }}
+            />
           </View>
         </View>
       </View>
@@ -218,6 +255,11 @@ const ManageUsersScreen = () => {
     roleText: {
       fontSize: theme.typography.sizes.xs,
       fontWeight: theme.typography.weights.medium,
+    },
+    userActions: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      marginTop: theme.spacing.md,
     },
     userEmail: {
       fontSize: theme.typography.sizes.md,

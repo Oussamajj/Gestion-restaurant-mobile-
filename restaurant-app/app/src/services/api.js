@@ -7,7 +7,7 @@ import Constants from 'expo-constants';
 // Pour Expo Go sur téléphone, utilisez l'adresse IP locale de votre ordinateur
 // Remplacez '192.168.1.XXX' par l'IP de votre ordinateur sur le même réseau WiFi
 // Vous pouvez trouver votre IP avec: ifconfig (Linux/Mac) ou ipconfig (Windows)
-const LOCAL_IP = '192.168.1.16'; // IP locale de votre ordinateur
+const LOCAL_IP = '192.168.1.5'; // IP locale de votre ordinateur
 
 const getApiBaseUrl = () => {
   if (!__DEV__) {
@@ -59,6 +59,7 @@ const getApiBaseUrl = () => {
 };
 
 const API_BASE_URL = getApiBaseUrl();
+const SERVER_BASE_URL = API_BASE_URL.replace('/api', '');
 
 const api = axios.create({
   baseURL: API_BASE_URL,
@@ -86,9 +87,28 @@ api.interceptors.request.use(
   }
 );
 
+// Fonction pour transformer les URL des images
+const transformImageUrls = (data) => {
+  if (Array.isArray(data)) {
+    data.forEach(transformImageUrls);
+  } else if (data && typeof data === 'object') {
+    for (const key in data) {
+      if (key === 'image' && typeof data[key] === 'string' && data[key].startsWith('/')) {
+        data[key] = `${SERVER_BASE_URL}${data[key]}`;
+      } else {
+        transformImageUrls(data[key]);
+      }
+    }
+  }
+  return data;
+};
+
 // Intercepteur pour gérer les réponses et erreurs
 api.interceptors.response.use(
   (response) => {
+    if (response.data) {
+      response.data = transformImageUrls(response.data);
+    }
     return response;
   },
   async (error) => {

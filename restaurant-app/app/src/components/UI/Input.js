@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { View, TextInput, Text, TouchableOpacity } from 'react-native';
+import React, { useState, useRef } from 'react';
+import { View, TextInput, Text, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../contexts/ThemeContext';
 
@@ -24,6 +24,7 @@ const Input = ({
   const theme = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const [isSecure, setIsSecure] = useState(secureTextEntry);
+  const inputRef = useRef(null);
 
   const getContainerStyle = () => {
     return {
@@ -44,17 +45,13 @@ const Input = ({
     return {
       flexDirection: 'row',
       alignItems: 'center',
-      borderWidth: isFocused ? 2 : 1.5,
-      borderColor: error 
+      borderBottomWidth: isFocused ? 2 : 1.5,
+      borderBottomColor: error 
         ? theme.colors.error 
         : isFocused 
           ? theme.colors.primary 
           : theme.colors.border,
-      borderRadius: theme.borderRadius.lg,
-      backgroundColor: theme.colors.background,
-      paddingHorizontal: theme.spacing.lg,
-      minHeight: 52,
-      ...(isFocused && theme.shadows.small),
+      paddingVertical: theme.spacing.md,
     };
   };
 
@@ -84,7 +81,7 @@ const Input = ({
     <View style={[getContainerStyle(), style]}>
       {label && <Text style={getLabelStyle()}>{label}</Text>}
       
-      <View style={getInputContainerStyle()}>
+      <View style={getInputContainerStyle()} pointerEvents="auto">
         {leftIcon && (
           <Ionicons
             name={leftIcon}
@@ -95,18 +92,20 @@ const Input = ({
         )}
         
         <TextInput
+          ref={inputRef}
           style={[getInputStyle(), inputStyle]}
           placeholder={placeholder}
           placeholderTextColor={theme.colors.textLight}
           value={value}
           onChangeText={onChangeText}
           secureTextEntry={isSecure}
-          multiline={multiline}
-          numberOfLines={numberOfLines}
           keyboardType={keyboardType}
           autoCapitalize={autoCapitalize}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
+          editable={true}
+          pointerEvents="auto"
+          selectTextOnFocus={false}
           {...props}
         />
         

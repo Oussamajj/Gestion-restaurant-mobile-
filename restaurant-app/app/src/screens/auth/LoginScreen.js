@@ -61,34 +61,19 @@ const LoginScreen = ({ navigation }) => {
       justifyContent: 'center',
       padding: theme.spacing.lg,
     },
-    logoContainer: {
+    headerContainer: {
       alignItems: 'center',
-      marginBottom: theme.spacing.xxxl,
+      marginBottom: theme.spacing.xxl,
     },
-    logoCircle: {
-      width: 100,
-      height: 100,
-      borderRadius: 50,
-      backgroundColor: theme.colors.primary,
-      justifyContent: 'center',
-      alignItems: 'center',
-      marginBottom: theme.spacing.lg,
-      ...theme.shadows.primary,
-    },
-    logoIcon: {
-      fontSize: 50,
-    },
-    logo: {
-      fontSize: theme.typography.sizes.xxxl + 4,
+    headerTitle: {
+      fontSize: theme.typography.sizes.xxxl,
       fontWeight: theme.typography.weights.bold,
       color: theme.colors.text,
-      marginBottom: theme.spacing.xs,
-      letterSpacing: 0.5,
+      marginBottom: theme.spacing.sm,
     },
-    subtitle: {
-      fontSize: theme.typography.sizes.md,
+    headerSubtitle: {
+      fontSize: theme.typography.sizes.lg,
       color: theme.colors.textLight,
-      textAlign: 'center',
     },
     card: {
       marginBottom: theme.spacing.lg,
@@ -142,22 +127,17 @@ const LoginScreen = ({ navigation }) => {
   });
 
   return (
-    <KeyboardAvoidingView
-      style={styles.container}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
+    <View style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="always"
+        showsVerticalScrollIndicator={false}
+        bounces={false}
+        nestedScrollEnabled={false}
       >
-        <View style={styles.logoContainer}>
-          <View style={styles.logoCircle}>
-            <Text style={styles.logoIcon}>🍕</Text>
-          </View>
-          <Text style={styles.logo}>Restaurant</Text>
-          <Text style={styles.subtitle}>
-            Commandez vos plats préférés{'\n'}en quelques clics
-          </Text>
+        <View style={styles.headerContainer}>
+          <Text style={styles.headerTitle}>Bienvenue</Text>
+          <Text style={styles.headerSubtitle}>Connectez-vous pour continuer</Text>
         </View>
 
         <Card style={styles.card} padding="large">
@@ -207,15 +187,8 @@ const LoginScreen = ({ navigation }) => {
           </Text>
         </View>
 
-        <Card style={styles.demoContainer} variant="flat">
-          <Text style={styles.demoTitle}>Comptes de démonstration :</Text>
-          <Text style={styles.demoText}>
-            Admin: admin@restaurant.com / admin123{'\n'}
-            Client: customer@test.com / customer123
-          </Text>
-        </Card>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 };
 

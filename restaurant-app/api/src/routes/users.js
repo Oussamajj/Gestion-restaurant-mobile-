@@ -153,6 +153,54 @@ router.delete('/addresses/:id', authenticateToken, async (req, res) => {
     console.error('Delete address error:', error);
     res.status(500).json({ message: 'Internal server error' });
   }
+});// Update own profile
+router.put('/me', authenticateToken, async (req, res) => {
+  try {
+    const { name, email } = req.body;
+    const userId = req.user.userId;
+
+    const user = await prisma.user.update({
+      where: { id: userId },
+      data: { name, email },
+    });
+
+    res.json(user);
+  } catch (error) {
+    console.error('Update profile error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Update user role (Admin only)
+router.patch('/:id', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { role } = req.body;
+
+    const user = await prisma.user.update({
+      where: { id },
+      data: { role },
+    });
+
+    res.json(user);
+  } catch (error) {
+    console.error('Update user role error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+});
+
+// Delete user (Admin only)
+router.delete('/:id', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    await prisma.user.delete({ where: { id } });
+
+    res.json({ message: 'User deleted successfully' });
+  } catch (error) {
+    console.error('Delete user error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
 });
 
 module.exports = { userRoutes: router };

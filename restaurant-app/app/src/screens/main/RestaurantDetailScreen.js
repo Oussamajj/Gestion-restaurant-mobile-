@@ -240,7 +240,7 @@ const RestaurantDetailScreen = ({ route, navigation }) => {
 
   return (
     <View style={styles.container}>
-      <ScrollView>
+      <ScrollView keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Image source={{ uri: restaurant.image }} style={styles.restaurantImage} />
           

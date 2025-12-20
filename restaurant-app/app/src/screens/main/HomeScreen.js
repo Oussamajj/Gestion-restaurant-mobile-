@@ -263,6 +263,7 @@ const HomeScreen = ({ navigation }) => {
 
       <ScrollView
         style={styles.content}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }

@@ -258,6 +258,7 @@ const AdminDashboardScreen = ({ navigation }) => {
     <View style={styles.container}>
       <ScrollView
         contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         }

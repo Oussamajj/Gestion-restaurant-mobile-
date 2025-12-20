@@ -13,11 +13,11 @@ import { useDispatch, useSelector } from 'react-redux';
 import { Ionicons } from '@expo/vector-icons';
 
 import { useTheme } from '../../contexts/ThemeContext';
-import { fetchRestaurants } from '../../store/slices/restaurantSlice';
+import { fetchRestaurants, deleteRestaurant } from '../../store/slices/restaurantSlice';
 import Card from '../../components/UI/Card';
 import Button from '../../components/UI/Button';
 
-const ManageRestaurantsScreen = () => {
+const ManageRestaurantsScreen = ({ navigation }) => {
   const theme = useTheme();
   const dispatch = useDispatch();
   const { restaurants, isLoading } = useSelector((state) => state.restaurants);
@@ -31,11 +31,26 @@ const ManageRestaurantsScreen = () => {
   };
 
   const handleAddRestaurant = () => {
-    Alert.alert('Fonctionnalité', 'Ajout de restaurant à implémenter');
+    navigation.navigate('EditRestaurant');
   };
 
   const handleEditRestaurant = (restaurant) => {
-    Alert.alert('Fonctionnalité', `Modification de ${restaurant.name} à implémenter`);
+    navigation.navigate('EditRestaurant', { restaurant });
+  };
+
+  const handleDeleteRestaurant = (restaurant) => {
+    Alert.alert(
+      'Supprimer le restaurant',
+      `Êtes-vous sûr de vouloir supprimer ${restaurant.name} ? Cette action est irréversible.`,
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: () => dispatch(deleteRestaurant(restaurant.id)),
+        },
+      ]
+    );
   };
 
   const handleToggleStatus = (restaurant) => {
@@ -102,10 +117,10 @@ const ManageRestaurantsScreen = () => {
         />
         
         <Button
-          title={restaurant.isActive ? 'Désactiver' : 'Activer'}
+          title="Supprimer"
           size="small"
-          variant={restaurant.isActive ? 'outline' : 'primary'}
-          onPress={() => handleToggleStatus(restaurant)}
+          variant="danger"
+          onPress={() => handleDeleteRestaurant(restaurant)}
           style={{ marginLeft: theme.spacing.sm }}
         />
       </View>

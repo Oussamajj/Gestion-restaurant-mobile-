@@ -222,7 +222,7 @@ const OrderTrackingScreen = ({ route }) => {
         </Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.content}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         {/* Carte */}
         <View style={styles.mapContainer}>
           <MapView

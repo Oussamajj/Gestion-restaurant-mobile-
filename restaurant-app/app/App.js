@@ -11,7 +11,7 @@ import AppNavigator from './src/navigation/AppNavigator';
 
 export default function App() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }} pointerEvents="auto">
       <Provider store={store}>
         <ThemeProvider>
           <SafeAreaProvider>

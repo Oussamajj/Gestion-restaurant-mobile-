@@ -132,7 +132,7 @@ const RegisterScreen = ({ navigation }) => {
     >
       <ScrollView
         contentContainerStyle={styles.scrollContainer}
-        keyboardShouldPersistTaps="handled"
+        keyboardShouldPersistTaps="always"
       >
         <View style={styles.logoContainer}>
           <Text style={styles.logo}>🍕 FoodApp</Text>
