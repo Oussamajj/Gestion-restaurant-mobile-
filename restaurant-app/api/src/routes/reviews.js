@@ -1,9 +1,8 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
 const { authenticateToken } = require('../middleware/auth');
+const { db, COLLECTIONS } = require('../config/firebase');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 /**
  * @swagger
@@ -38,57 +37,55 @@ router.post('/', authenticateToken, async (req, res) => {
     const userId = req.user.userId;
 
     // Check if user already reviewed this restaurant
-    const existingReview = await prisma.review.findUnique({
-      where: {
-        userId_restaurantId: {
-          userId,
-          restaurantId
-        }
-      }
-    });
+    const reviewsRef = db.collection(COLLECTIONS.REVIEWS);
+    const existingReviewQuery = await reviewsRef
+      .where('userId', '==', userId)
+      .where('restaurantId', '==', restaurantId)
+      .limit(1)
+      .get();
 
-    if (existingReview) {
+    let reviewRef;
+    let reviewData;
+
+    if (!existingReviewQuery.empty) {
       // Update existing review
-      const review = await prisma.review.update({
-        where: {
-          userId_restaurantId: {
-            userId,
-            restaurantId
-          }
-        },
-        data: { rating, comment },
-        include: {
-          user: {
-            select: { name: true }
-          }
-        }
-      });
-
-      // Update restaurant rating
-      await updateRestaurantRating(restaurantId);
-
-      return res.json(review);
-    }
-
-    // Create new review
-    const review = await prisma.review.create({
-      data: {
+      reviewRef = reviewsRef.doc(existingReviewQuery.docs[0].id);
+      reviewData = {
+        rating: parseInt(rating),
+        comment: comment || null,
+        updatedAt: new Date()
+      };
+      await reviewRef.update(reviewData);
+    } else {
+      // Create new review
+      reviewRef = reviewsRef.doc();
+      reviewData = {
+        id: reviewRef.id,
         userId,
         restaurantId,
-        rating,
-        comment
-      },
-      include: {
-        user: {
-          select: { name: true }
-        }
-      }
-    });
+        rating: parseInt(rating),
+        comment: comment || null,
+        createdAt: new Date(),
+        updatedAt: new Date()
+      };
+      await reviewRef.set(reviewData);
+    }
 
     // Update restaurant rating
     await updateRestaurantRating(restaurantId);
 
-    res.status(201).json(review);
+    // Get user info for response
+    const userDoc = await db.collection(COLLECTIONS.USERS).doc(userId).get();
+    const user = userDoc.exists ? { name: userDoc.data().name } : null;
+
+    const review = await reviewRef.get();
+    const reviewResponse = { id: review.id, ...review.data(), user };
+
+    if (existingReviewQuery.empty) {
+      res.status(201).json(reviewResponse);
+    } else {
+      res.json(reviewResponse);
+    }
   } catch (error) {
     console.error('Create review error:', error);
     res.status(500).json({ message: 'Internal server error' });
@@ -97,17 +94,29 @@ router.post('/', authenticateToken, async (req, res) => {
 
 // Helper function to update restaurant rating
 async function updateRestaurantRating(restaurantId) {
-  const reviews = await prisma.review.findMany({
-    where: { restaurantId }
-  });
+  try {
+    const reviewsSnapshot = await db.collection(COLLECTIONS.REVIEWS)
+      .where('restaurantId', '==', restaurantId)
+      .get();
 
-  if (reviews.length > 0) {
-    const averageRating = reviews.reduce((sum, review) => sum + review.rating, 0) / reviews.length;
-    
-    await prisma.restaurant.update({
-      where: { id: restaurantId },
-      data: { rating: Math.round(averageRating * 10) / 10 } // Round to 1 decimal
+    if (reviewsSnapshot.empty) {
+      return;
+    }
+
+    let totalRating = 0;
+    reviewsSnapshot.docs.forEach(doc => {
+      totalRating += doc.data().rating || 0;
     });
+
+    const averageRating = totalRating / reviewsSnapshot.size;
+    const roundedRating = Math.round(averageRating * 10) / 10; // Round to 1 decimal
+
+    await db.collection(COLLECTIONS.RESTAURANTS).doc(restaurantId).update({
+      rating: roundedRating,
+      updatedAt: new Date()
+    });
+  } catch (error) {
+    console.error('Error updating restaurant rating:', error);
   }
 }
 

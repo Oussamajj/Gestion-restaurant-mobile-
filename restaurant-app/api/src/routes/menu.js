@@ -1,10 +1,9 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
 const upload = require('../middleware/upload');
+const { db, COLLECTIONS } = require('../config/firebase');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 /**
  * @swagger
@@ -26,20 +25,30 @@ router.get('/:restaurantId', async (req, res) => {
   try {
     const { restaurantId } = req.params;
     
-    const menuItems = await prisma.menuItem.findMany({
-      where: { 
-        restaurantId,
-        isAvailable: true 
-      },
-      include: {
-        restaurant: {
-          select: { name: true }
+    // Firestore requires composite index for multiple where clauses
+    // We'll filter in memory for isAvailable
+    const menuItemsSnapshot = await db.collection(COLLECTIONS.MENU_ITEMS)
+      .where('restaurantId', '==', restaurantId)
+      .get();
+    
+    const menuItems = menuItemsSnapshot.docs
+      .map(doc => ({ id: doc.id, ...doc.data() }))
+      .filter(item => item.isAvailable !== false)
+      .sort((a, b) => {
+        // Sort by category then name
+        if (a.category !== b.category) {
+          return (a.category || 'Other').localeCompare(b.category || 'Other');
         }
-      },
-      orderBy: [
-        { category: 'asc' },
-        { name: 'asc' }
-      ]
+        return (a.name || '').localeCompare(b.name || '');
+      });
+
+    // Get restaurant name
+    const restaurantDoc = await db.collection(COLLECTIONS.RESTAURANTS).doc(restaurantId).get();
+    const restaurantName = restaurantDoc.exists ? restaurantDoc.data().name : '';
+
+    // Add restaurant info to each item
+    menuItems.forEach(item => {
+      item.restaurant = { name: restaurantName };
     });
 
     // Group by category
@@ -62,21 +71,26 @@ router.get('/:restaurantId', async (req, res) => {
 // Admin routes
 router.post('/', authenticateToken, requireAdmin, upload.single('image'), async (req, res) => {
   try {
-        const { restaurantId, name, description, price, category } = req.body;
+    const { restaurantId, name, description, price, category } = req.body;
     const image = req.file ? `/images/${req.file.filename}` : req.body.image;
     
-    const menuItem = await prisma.menuItem.create({
-      data: {
-        restaurantId,
-        name,
-        description,
-        price: parseFloat(price),
-        image,
-        category
-      }
-    });
+    const menuItemRef = db.collection(COLLECTIONS.MENU_ITEMS).doc();
+    const menuItemData = {
+      id: menuItemRef.id,
+      restaurantId,
+      name,
+      description: description || null,
+      price: parseFloat(price),
+      image: image || null,
+      category: category || null,
+      isAvailable: true,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
 
-    res.status(201).json(menuItem);
+    await menuItemRef.set(menuItemData);
+
+    res.status(201).json(menuItemData);
   } catch (error) {
     console.error('Create menu item error:', error);
     res.status(500).json({ message: 'Internal server error' });
@@ -86,22 +100,31 @@ router.post('/', authenticateToken, requireAdmin, upload.single('image'), async 
 router.put('/:id', authenticateToken, requireAdmin, upload.single('image'), async (req, res) => {
   try {
     const { id } = req.params;
-        const { name, description, price, category, isAvailable } = req.body;
+    const { name, description, price, category, isAvailable } = req.body;
     const image = req.file ? `/images/${req.file.filename}` : req.body.image;
     
-    const menuItem = await prisma.menuItem.update({
-      where: { id },
-      data: {
-        name,
-        description,
-                price: parseFloat(price),
-        image,
-        category,
-        isAvailable: isAvailable === 'true'
-      }
-    });
+    const menuItemRef = db.collection(COLLECTIONS.MENU_ITEMS).doc(id);
+    const menuItemDoc = await menuItemRef.get();
+    
+    if (!menuItemDoc.exists) {
+      return res.status(404).json({ message: 'Menu item not found' });
+    }
 
-    res.json(menuItem);
+    const updateData = {
+      updatedAt: new Date()
+    };
+
+    if (name !== undefined) updateData.name = name;
+    if (description !== undefined) updateData.description = description;
+    if (price !== undefined) updateData.price = parseFloat(price);
+    if (image !== undefined) updateData.image = image;
+    if (category !== undefined) updateData.category = category;
+    if (isAvailable !== undefined) updateData.isAvailable = isAvailable === 'true' || isAvailable === true;
+
+    await menuItemRef.update(updateData);
+
+    const updatedDoc = await menuItemRef.get();
+    res.json({ id: updatedDoc.id, ...updatedDoc.data() });
   } catch (error) {
     console.error('Update menu item error:', error);
     res.status(500).json({ message: 'Internal server error' });
@@ -112,9 +135,10 @@ router.delete('/:id', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     
-    await prisma.menuItem.update({
-      where: { id },
-      data: { isAvailable: false }
+    const menuItemRef = db.collection(COLLECTIONS.MENU_ITEMS).doc(id);
+    await menuItemRef.update({
+      isAvailable: false,
+      updatedAt: new Date()
     });
 
     res.json({ message: 'Menu item deactivated successfully' });

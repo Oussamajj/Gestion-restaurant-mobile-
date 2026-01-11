@@ -1,8 +1,10 @@
+// IMPORTANT: Charger dotenv EN PREMIER avant d'importer les autres modules
+require('dotenv').config();
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
-const dotenv = require('dotenv');
 const swaggerJsdoc = require('swagger-jsdoc');
 const swaggerUi = require('swagger-ui-express');
 const fs = require('fs');
@@ -17,10 +19,8 @@ const { userRoutes } = require('./routes/users');
 const { errorHandler } = require('./middleware/errorHandler');
 const { notFound } = require('./middleware/notFound');
 
-dotenv.config();
-
 const app = express();
-const PORT = process.env.PORT || 3000;
+const PORT = 3001;
 
 // Security middleware
 app.use(helmet());
@@ -65,7 +65,7 @@ const swaggerOptions = {
     },
     servers: [
       {
-        url: `http://localhost:${PORT}`,
+        url: `http://localhost:3001`,
         description: 'Development server',
       },
     ],
@@ -113,7 +113,8 @@ const HOST = process.env.HOST || '0.0.0.0';
 app.listen(PORT, HOST, () => {
   console.log(`🚀 Server running on http://${HOST}:${PORT}`);
   console.log(`📚 API Documentation: http://localhost:${PORT}/api-docs`);
-  console.log(`🌐 Accessible from phone at: http://192.168.1.16:${PORT}`);
+  // Note: Pour trouver votre IP locale, utilisez: hostname -I ou ip addr show
+  console.log(`🌐 Accessible from phone at: http://<YOUR_LOCAL_IP>:${PORT}`);
 });
 
 module.exports = app;

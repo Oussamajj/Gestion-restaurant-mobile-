@@ -4,10 +4,15 @@ import { Platform } from 'react-native';
 import Constants from 'expo-constants';
 
 // Configuration de base de l'API
-// Pour Expo Go sur téléphone, utilisez l'adresse IP locale de votre ordinateur
-// Remplacez '192.168.1.XXX' par l'IP de votre ordinateur sur le même réseau WiFi
-// Vous pouvez trouver votre IP avec: ifconfig (Linux/Mac) ou ipconfig (Windows)
-const LOCAL_IP = '192.168.1.5'; // IP locale de votre ordinateur
+// ⚠️ IMPORTANT : L'IP locale change quand vous changez de WiFi !
+// 
+// Pour trouver votre IP actuelle :
+//   Linux/Mac : hostname -I
+//   Windows   : ipconfig (cherchez "IPv4 Address")
+//
+// Quand vous changez de WiFi, mettez à jour LOCAL_IP ci-dessous
+// puis redémarrez Expo : npx expo start
+const LOCAL_IP ='192.168.1.22'; // ← Mettez votre IP actuelle ici
 
 const getApiBaseUrl = () => {
   if (!__DEV__) {
@@ -29,7 +34,7 @@ const getApiBaseUrl = () => {
   // Pour Expo Go, TOUJOURS utiliser l'IP locale car localhost ne fonctionnera pas
   // même si isDevice est false dans certains cas
   if (isExpoGo) {
-    const apiUrl = `http://${LOCAL_IP}:3000/api`;
+    const apiUrl = `http://${LOCAL_IP}:3001/api`;
     console.log(`🌐 API URL: Using Expo Go - forced to IP (${apiUrl})`);
     return apiUrl;
   }
@@ -37,17 +42,17 @@ const getApiBaseUrl = () => {
   // Si vous êtes sur un émulateur Android (build standalone)
   if (Platform.OS === 'android' && !isRealDevice) {
     console.log('🌐 API URL: Using Android emulator (10.0.2.2)');
-    return 'http://10.0.2.2:3000/api';
+    return 'http://10.0.2.2:3001/api';
   }
   
   // Si vous êtes sur un émulateur iOS (build standalone)
   if (Platform.OS === 'ios' && !isRealDevice) {
     console.log('🌐 API URL: Using iOS simulator (localhost)');
-    return 'http://localhost:3000/api';
+    return 'http://localhost:3001/api';
   }
   
   // Pour les builds standalone sur appareil réel, utiliser l'IP locale
-  const apiUrl = `http://${LOCAL_IP}:3000/api`;
+  const apiUrl = `http://${LOCAL_IP}:3001/api`;
   console.log(`🌐 API URL: Using standalone build on device (${apiUrl})`);
   
   if (LOCAL_IP === '192.168.1.XXX') {
@@ -63,7 +68,7 @@ const SERVER_BASE_URL = API_BASE_URL.replace('/api', '');
 
 const api = axios.create({
   baseURL: API_BASE_URL,
-  timeout: 10000,
+  timeout: 30000, // Augmenté à 30 secondes pour les requêtes Firebase
   headers: {
     'Content-Type': 'application/json',
   },
@@ -118,7 +123,7 @@ api.interceptors.response.use(
       console.error('URL tentée:', error.config?.url);
       console.error('Base URL:', error.config?.baseURL);
       console.error('Vérifiez que:');
-      console.error('  1. Le serveur backend est démarré (port 3000)');
+      console.error('  1. Le serveur backend est démarré (port 3001)');
       console.error('  2. Votre téléphone est sur le même réseau WiFi');
       console.error('  3. L\'IP configurée est correcte:', LOCAL_IP);
     } else if (error.response) {

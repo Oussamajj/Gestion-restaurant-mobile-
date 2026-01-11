@@ -9,8 +9,8 @@ const errorHandler = (err, req, res, next) => {
   let statusCode = error.statusCode || 500;
   let message = error.message || 'Internal Server Error';
 
-  // Prisma errors
-  if (err.name === 'PrismaClientKnownRequestError') {
+  // Firebase errors
+  if (err.code && err.code.startsWith('firebase/')) {
     statusCode = 400;
     message = 'Database operation failed';
   }

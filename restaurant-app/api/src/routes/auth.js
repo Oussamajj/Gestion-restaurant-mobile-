@@ -2,10 +2,9 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
-const { PrismaClient } = require('@prisma/client');
+const { db, COLLECTIONS } = require('../config/firebase');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 /**
  * @swagger
@@ -92,8 +91,10 @@ router.post('/register', [
     const { name, email, password } = req.body;
 
     // Check if user already exists
-    const existingUser = await prisma.user.findUnique({ where: { email } });
-    if (existingUser) {
+    const usersRef = db.collection(COLLECTIONS.USERS);
+    const existingUserQuery = await usersRef.where('email', '==', email).limit(1).get();
+    
+    if (!existingUserQuery.empty) {
       return res.status(400).json({ message: 'User already exists with this email' });
     }
 
@@ -102,29 +103,29 @@ router.post('/register', [
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
     // Create user
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        passwordHash,
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-      }
-    });
+    const userRef = usersRef.doc();
+    const userData = {
+      id: userRef.id,
+      name,
+      email,
+      passwordHash,
+      role: 'CUSTOMER',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    await userRef.set(userData);
 
     // Generate JWT token
     const token = jwt.sign(
-      { userId: user.id, email: user.email, role: user.role },
+      { userId: userRef.id, email, role: 'CUSTOMER' },
       process.env.JWT_SECRET,
       { expiresIn: '7d' }
     );
 
-    res.status(201).json({ token, user });
+    const { passwordHash: _, ...userWithoutPassword } = userData;
+
+    res.status(201).json({ token, user: userWithoutPassword });
   } catch (error) {
     console.error('Registration error:', error);
     res.status(500).json({ message: 'Internal server error' });
@@ -170,11 +171,20 @@ router.post('/login', [
 
     const { email, password } = req.body;
 
+    console.log('🔐 Login attempt for:', email);
+
     // Find user
-    const user = await prisma.user.findUnique({ where: { email } });
-    if (!user) {
+    const usersRef = db.collection(COLLECTIONS.USERS);
+    console.log('🔍 Querying Firestore for user...');
+    const userQuery = await usersRef.where('email', '==', email).limit(1).get();
+    console.log('✅ Firestore query completed');
+    
+    if (userQuery.empty) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
+
+    const userDoc = userQuery.docs[0];
+    const user = { id: userDoc.id, ...userDoc.data() };
 
     // Check password
     const isValidPassword = await bcrypt.compare(password, user.passwordHash);
@@ -224,23 +234,16 @@ router.get('/me', async (req, res) => {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const user = await prisma.user.findUnique({
-      where: { id: decoded.userId },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true,
-        createdAt: true,
-        updatedAt: true,
-      }
-    });
-
-    if (!user) {
+    const userDoc = await db.collection(COLLECTIONS.USERS).doc(decoded.userId).get();
+    
+    if (!userDoc.exists) {
       return res.status(401).json({ message: 'User not found' });
     }
 
-    res.json(user);
+    const user = { id: userDoc.id, ...userDoc.data() };
+    const { passwordHash, ...userWithoutPassword } = user;
+
+    res.json(userWithoutPassword);
   } catch (error) {
     console.error('Get profile error:', error);
     res.status(401).json({ message: 'Invalid token' });

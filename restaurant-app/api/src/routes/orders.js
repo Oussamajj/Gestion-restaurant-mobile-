@@ -1,9 +1,8 @@
 const express = require('express');
-const { PrismaClient } = require('@prisma/client');
 const { authenticateToken, requireAdmin } = require('../middleware/auth');
+const { db, COLLECTIONS } = require('../config/firebase');
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 /**
  * @swagger
@@ -50,12 +49,19 @@ router.post('/', authenticateToken, async (req, res) => {
     let subtotal = 0;
     const orderItems = [];
 
-    for (const item of items) {
-      const menuItem = await prisma.menuItem.findUnique({
-        where: { id: item.menuItemId }
-      });
+    // Use batch for atomic operations
+    const batch = db.batch();
 
-      if (!menuItem || !menuItem.isAvailable) {
+    for (const item of items) {
+      const menuItemDoc = await db.collection(COLLECTIONS.MENU_ITEMS).doc(item.menuItemId).get();
+      
+      if (!menuItemDoc.exists) {
+        return res.status(400).json({ message: `Menu item ${item.menuItemId} not found` });
+      }
+
+      const menuItem = { id: menuItemDoc.id, ...menuItemDoc.data() };
+
+      if (!menuItem.isAvailable) {
         return res.status(400).json({ message: `Menu item ${item.menuItemId} is not available` });
       }
 
@@ -74,20 +80,18 @@ router.post('/', authenticateToken, async (req, res) => {
     }
 
     // Get restaurant delivery fee
-    const restaurant = await prisma.restaurant.findUnique({
-      where: { id: restaurantId }
-    });
-
-    if (!restaurant) {
+    const restaurantDoc = await db.collection(COLLECTIONS.RESTAURANTS).doc(restaurantId).get();
+    
+    if (!restaurantDoc.exists) {
       return res.status(404).json({ message: 'Restaurant not found' });
     }
 
-    const deliveryFee = restaurant.deliveryFee;
+    const restaurant = { id: restaurantDoc.id, ...restaurantDoc.data() };
+    const deliveryFee = restaurant.deliveryFee || 0;
     let discount = 0;
 
     // Apply coupon if provided
     if (couponCode) {
-      // Simple percentage coupon logic
       if (couponCode === 'WELCOME10') {
         discount = subtotal * 0.1;
       } else if (couponCode === 'SAVE20') {
@@ -98,30 +102,70 @@ router.post('/', authenticateToken, async (req, res) => {
     const total = subtotal + deliveryFee - discount;
 
     // Create order
-    const order = await prisma.order.create({
-      data: {
-        userId,
-        restaurantId,
-        subtotal,
-        deliveryFee,
-        discount,
-        total,
-        deliveryAddress,
-        paymentMethod,
-        couponCode,
-        orderItems: {
-          create: orderItems
-        }
-      },
-      include: {
-        restaurant: true,
-        orderItems: {
-          include: {
-            menuItem: true
-          }
-        }
+    const orderRef = db.collection(COLLECTIONS.ORDERS).doc();
+    const orderData = {
+      id: orderRef.id,
+      userId,
+      restaurantId,
+      status: 'PENDING',
+      subtotal,
+      deliveryFee,
+      discount,
+      total,
+      deliveryAddress: deliveryAddress || null,
+      paymentMethod: paymentMethod || null,
+      couponCode: couponCode || null,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    batch.set(orderRef, orderData);
+
+    // Create order items
+    for (const item of orderItems) {
+      const orderItemRef = db.collection(COLLECTIONS.ORDER_ITEMS).doc();
+      batch.set(orderItemRef, {
+        id: orderItemRef.id,
+        orderId: orderRef.id,
+        menuItemId: item.menuItemId,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice
+      });
+    }
+
+    await batch.commit();
+
+    // Get order with relations
+    const orderDoc = await orderRef.get();
+    const order = { id: orderDoc.id, ...orderDoc.data() };
+
+    // Get restaurant info
+    order.restaurant = {
+      id: restaurant.id,
+      name: restaurant.name,
+      image: restaurant.image
+    };
+
+    // Get order items with menu item info
+    const orderItemsSnapshot = await db.collection(COLLECTIONS.ORDER_ITEMS)
+      .where('orderId', '==', orderRef.id)
+      .get();
+    
+    order.orderItems = [];
+    for (const orderItemDoc of orderItemsSnapshot.docs) {
+      const orderItem = { id: orderItemDoc.id, ...orderItemDoc.data() };
+      
+      const menuItemDoc = await db.collection(COLLECTIONS.MENU_ITEMS).doc(orderItem.menuItemId).get();
+      if (menuItemDoc.exists) {
+        orderItem.menuItem = {
+          id: menuItemDoc.id,
+          name: menuItemDoc.data().name,
+          image: menuItemDoc.data().image
+        };
       }
-    });
+      
+      order.orderItems.push(orderItem);
+    }
 
     res.status(201).json(order);
   } catch (error) {
@@ -146,22 +190,46 @@ router.get('/my', authenticateToken, async (req, res) => {
   try {
     const userId = req.user.userId;
     
-    const orders = await prisma.order.findMany({
-      where: { userId },
-      include: {
-        restaurant: {
-          select: { name: true, image: true }
-        },
-        orderItems: {
-          include: {
-            menuItem: {
-              select: { name: true, image: true }
-            }
-          }
+    const ordersSnapshot = await db.collection(COLLECTIONS.ORDERS)
+      .where('userId', '==', userId)
+      .orderBy('createdAt', 'desc')
+      .get();
+    
+    const orders = [];
+    for (const orderDoc of ordersSnapshot.docs) {
+      const order = { id: orderDoc.id, ...orderDoc.data() };
+      
+      // Get restaurant info
+      const restaurantDoc = await db.collection(COLLECTIONS.RESTAURANTS).doc(order.restaurantId).get();
+      if (restaurantDoc.exists) {
+        order.restaurant = {
+          name: restaurantDoc.data().name,
+          image: restaurantDoc.data().image
+        };
+      }
+      
+      // Get order items
+      const orderItemsSnapshot = await db.collection(COLLECTIONS.ORDER_ITEMS)
+        .where('orderId', '==', orderDoc.id)
+        .get();
+      
+      order.orderItems = [];
+      for (const orderItemDoc of orderItemsSnapshot.docs) {
+        const orderItem = { id: orderItemDoc.id, ...orderItemDoc.data() };
+        
+        const menuItemDoc = await db.collection(COLLECTIONS.MENU_ITEMS).doc(orderItem.menuItemId).get();
+        if (menuItemDoc.exists) {
+          orderItem.menuItem = {
+            name: menuItemDoc.data().name,
+            image: menuItemDoc.data().image
+          };
         }
-      },
-      orderBy: { createdAt: 'desc' }
-    });
+        
+        order.orderItems.push(orderItem);
+      }
+      
+      orders.push(order);
+    }
 
     res.json(orders);
   } catch (error) {
@@ -203,19 +271,37 @@ router.put('/:id/status', authenticateToken, requireAdmin, async (req, res) => {
     const { id } = req.params;
     const { status } = req.body;
 
-    const order = await prisma.order.update({
-      where: { id },
-      data: { status },
-      include: {
-        restaurant: true,
-        user: {
-          select: { name: true, email: true }
-        }
-      }
+    const orderRef = db.collection(COLLECTIONS.ORDERS).doc(id);
+    const orderDoc = await orderRef.get();
+    
+    if (!orderDoc.exists) {
+      return res.status(404).json({ message: 'Order not found' });
+    }
+
+    await orderRef.update({
+      status,
+      updatedAt: new Date()
     });
 
-    // Here you would typically send a notification to the user
-    console.log(`Order ${id} status updated to ${status} for user ${order.user.email}`);
+    const updatedOrderDoc = await orderRef.get();
+    const order = { id: updatedOrderDoc.id, ...updatedOrderDoc.data() };
+
+    // Get restaurant info
+    const restaurantDoc = await db.collection(COLLECTIONS.RESTAURANTS).doc(order.restaurantId).get();
+    if (restaurantDoc.exists) {
+      order.restaurant = { id: restaurantDoc.id, ...restaurantDoc.data() };
+    }
+
+    // Get user info
+    const userDoc = await db.collection(COLLECTIONS.USERS).doc(order.userId).get();
+    if (userDoc.exists) {
+      order.user = {
+        name: userDoc.data().name,
+        email: userDoc.data().email
+      };
+    }
+
+    console.log(`Order ${id} status updated to ${status} for user ${order.user?.email}`);
 
     res.json(order);
   } catch (error) {
@@ -227,24 +313,52 @@ router.put('/:id/status', authenticateToken, requireAdmin, async (req, res) => {
 // Admin route to get all orders
 router.get('/', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const orders = await prisma.order.findMany({
-      include: {
-        user: {
-          select: { name: true, email: true }
-        },
-        restaurant: {
-          select: { name: true }
-        },
-        orderItems: {
-          include: {
-            menuItem: {
-              select: { name: true }
-            }
-          }
+    const ordersSnapshot = await db.collection(COLLECTIONS.ORDERS)
+      .orderBy('createdAt', 'desc')
+      .get();
+    
+    const orders = [];
+    for (const orderDoc of ordersSnapshot.docs) {
+      const order = { id: orderDoc.id, ...orderDoc.data() };
+      
+      // Get user info
+      const userDoc = await db.collection(COLLECTIONS.USERS).doc(order.userId).get();
+      if (userDoc.exists) {
+        order.user = {
+          name: userDoc.data().name,
+          email: userDoc.data().email
+        };
+      }
+      
+      // Get restaurant info
+      const restaurantDoc = await db.collection(COLLECTIONS.RESTAURANTS).doc(order.restaurantId).get();
+      if (restaurantDoc.exists) {
+        order.restaurant = {
+          name: restaurantDoc.data().name
+        };
+      }
+      
+      // Get order items
+      const orderItemsSnapshot = await db.collection(COLLECTIONS.ORDER_ITEMS)
+        .where('orderId', '==', orderDoc.id)
+        .get();
+      
+      order.orderItems = [];
+      for (const orderItemDoc of orderItemsSnapshot.docs) {
+        const orderItem = { id: orderItemDoc.id, ...orderItemDoc.data() };
+        
+        const menuItemDoc = await db.collection(COLLECTIONS.MENU_ITEMS).doc(orderItem.menuItemId).get();
+        if (menuItemDoc.exists) {
+          orderItem.menuItem = {
+            name: menuItemDoc.data().name
+          };
         }
-      },
-      orderBy: { createdAt: 'desc' }
-    });
+        
+        order.orderItems.push(orderItem);
+      }
+      
+      orders.push(order);
+    }
 
     res.json(orders);
   } catch (error) {

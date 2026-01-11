@@ -9,6 +9,12 @@ node_modules/
 
 # Env files
 .env
+.env.local
+
+# Firebase / Service account keys
+serviceAccountKey.json
+**/serviceAccountKey.json
+*-service-account*.json
 
 # Logs
 npm-debug.log*
